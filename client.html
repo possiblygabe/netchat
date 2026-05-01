@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>netChat</title>
+<style>
+  :root {
+    --bg:     #0d0d10;
+    --bg2:    #15151a;
+    --bg3:    #1e1e25;
+    --border: #2a2a35;
+    --text:   #e2e2ea;
+    --muted:  #5a5a6e;
+    --green:  #4ade80;
+    --cyan:   #22d3ee;
+    --purple: #a78bfa;
+    --red:    #f87171;
+    --r: 7px;
+    --font: 'Courier New', 'Lucida Console', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; display: flex; flex-direction: column; }
+
+  /* topbar */
+  #topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 16px; height: 38px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; font-size: 12px; }
+  .logo { color: var(--green); font-weight: bold; letter-spacing: .08em; }
+  .pipe { color: var(--border); }
+  #conn { display: flex; align-items: center; gap: 5px; }
+  #cdot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); transition: background .3s; }
+  #cdot.on { background: var(--green); }
+  #clabel { color: var(--muted); }
+  #metag { margin-left: auto; color: var(--purple); }
+
+  /* screens */
+  .screen { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  /* name screen */
+  #name-screen { align-items: center; justify-content: center; }
+  .namebox { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 36px 40px; width: 380px; max-width: 92vw; display: flex; flex-direction: column; gap: 18px; }
+  .namebox h1 { font-size: 24px; color: var(--green); letter-spacing: .06em; }
+  .namebox p  { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font-family: var(--font); font-size: 13px; padding: 8px 12px; outline: none; transition: border-color .15s; }
+  input[type=text]:focus { border-color: var(--green); }
+  input::placeholder { color: var(--muted); }
+  button { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font-family: var(--font); font-size: 12px; padding: 8px 14px; cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s; }
+  button:hover { border-color: var(--green); background: #162316; }
+  button.ac { border-color: var(--green); color: var(--green); }
+  button.sm { padding: 5px 10px; font-size: 11px; }
+  .err { color: var(--red); font-size: 12px; min-height: 16px; }
+
+  /* lobby */
+  #lobby-screen { flex-direction: row; }
+  .sidebar { width: 250px; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--bg2); flex-shrink: 0; }
+  .shdr { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .shdr button { margin-left: auto; }
+  #rlist { flex: 1; overflow-y: auto; }
+  #rlist::-webkit-scrollbar { width: 3px; }
+  #rlist::-webkit-scrollbar-thumb { background: var(--border); }
+  .ri { padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background .1s; }
+  .ri:hover { background: var(--bg3); }
+  .ri-l { flex: 1; min-width: 0; }
+  .ri-name { font-size: 13px; font-weight: bold; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ri-name::before { content: '# '; color: var(--muted); }
+  .ri-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .ri-r { text-align: right; flex-shrink: 0; }
+  .ri-on { color: var(--green); font-size: 11px; }
+  .ri-mc { color: var(--muted); font-size: 10px; margin-top: 2px; }
+  .carea { padding: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .carea label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .lmain { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); font-size: 12px; text-align: center; line-height: 2; }
+  .art { color: var(--green); opacity: .3; font-size: 11px; white-space: pre; line-height: 1.4; }
+
+  /* chat */
+  #chat-screen { flex-direction: column; }
+  .chdr { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 16px; height: 42px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .chdr .rn { font-size: 15px; font-weight: bold; color: var(--cyan); }
+  .chdr .rn::before { content: '# '; color: var(--muted); font-weight: normal; }
+  .chdr .ol { font-size: 11px; color: var(--green); }
+  .chdr button { margin-left: auto; }
+  #msgs { flex: 1; overflow-y: auto; padding: 6px 0; display: flex; flex-direction: column; }
+  #msgs::-webkit-scrollbar { width: 4px; }
+  #msgs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .msg { padding: 3px 16px; line-height: 1.6; }
+  .msg .ts  { font-size: 10px; color: var(--muted); margin-right: 8px; }
+  .msg .who { font-weight: bold; font-size: 12px; margin-right: 6px; color: var(--cyan); }
+  .msg .who.me { color: var(--purple); }
+  .msg .txt { color: var(--text); word-break: break-word; }
+  .sys { padding: 2px 16px; font-size: 11px; color: var(--muted); font-style: italic; }
+  .hint { margin: auto; color: var(--muted); font-size: 12px; text-align: center; line-height: 2.5; }
+  .compose { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex-shrink: 0; background: var(--bg2); }
+  .compose input { flex: 1; }
+
+  @media (max-width:520px) { .sidebar{width:170px} .namebox{padding:24px 18px} .art{display:none} }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span class="logo">// netChat</span>
+  <span class="pipe">|</span>
+  <div id="conn"><div id="cdot"></div><span id="clabel">connecting...</span></div>
+  <span id="metag"></span>
+</div>
+
+<div class="screen active" id="name-screen">
+  <div class="namebox">
+    <h1>netChat</h1>
+    <p>Global real-time chat rooms.<br>Anyone with this URL can join — no shared network needed.</p>
+    <div class="row">
+      <input type="text" id="ui" placeholder="pick a username" maxlength="20" autofocus />
+      <button class="ac" onclick="setName()">enter ›</button>
+    </div>
+    <div class="err" id="ue"></div>
+  </div>
+</div>
+
+<div class="screen" id="lobby-screen">
+  <div class="sidebar">
+    <div class="shdr">rooms <button class="sm" onclick="send({type:'get_rooms'})">↻</button></div>
+    <div id="rlist"><div style="padding:24px 14px;text-align:center;font-size:12px;color:var(--muted)">loading...</div></div>
+    <div class="carea">
+      <label>new room</label>
+      <div class="row">
+        <input type="text" id="nri" placeholder="room name..." maxlength="40" />
+        <button class="ac" onclick="createRoom()">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="lmain">
+    <div class="art"> ███╗   ██╗███████╗████████╗
+ ████╗  ██║██╔════╝╚══██╔══╝
+ ██╔██╗ ██║█████╗     ██║
+ ██║╚██╗██║██╔══╝     ██║
+ ██║ ╚████║███████╗   ██║
+ ╚═╝  ╚═══╝╚══════╝   ╚═╝</div>
+    <div>pick a room on the left, or create one<br>share this page's URL with anyone to invite them</div>
+  </div>
+</div>
+
+<div class="screen" id="chat-screen">
+  <div class="chdr">
+    <span class="rn" id="crn">room</span>
+    <span class="ol" id="col"></span>
+    <button class="sm" onclick="leaveRoom()">← back</button>
+  </div>
+  <div id="msgs"><div class="hint">no messages yet — say something!</div></div>
+  <div class="compose">
+    <input type="text" id="mi" placeholder="message..." maxlength="500" onkeydown="if(event.key==='Enter')sendMsg()" />
+    <button class="ac" onclick="sendMsg()">send</button>
+  </div>
+</div>
+
+<script>
+let ws, me = '';
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(proto + '://' + location.host);
+  ws.onopen  = () => { dot(true);  if (me) ws.send(JSON.stringify({type:'set_name',name:me})); };
+  ws.onclose = () => { dot(false); setTimeout(connect, 2000); };
+  ws.onerror = () => ws.close();
+  ws.onmessage = e => on(JSON.parse(e.data));
+}
+
+function dot(v) {
+  document.getElementById('cdot').classList.toggle('on', v);
+  document.getElementById('clabel').textContent = v ? 'connected' : 'reconnecting...';
+}
+
+function send(o) { if (ws && ws.readyState===1) ws.send(JSON.stringify(o)); }
+function $(i)    { return document.getElementById(i); }
+function show(i) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); $(i).classList.add('active'); }
+
+function on(m) {
+  if (m.type === 'named') {
+    me = m.name; $('metag').textContent = '› '+me; show('lobby-screen');
+  } else if (m.type === 'rooms') {
+    renderRooms(m.rooms);
+  } else if (m.type === 'room_created') {
+    send({type:'join_room', id:m.id});
+  } else if (m.type === 'joined') {
+    $('crn').textContent = m.name; show('chat-screen');
+    const el = $('msgs'); el.innerHTML = '';
+    if (!m.history.length) el.innerHTML = '<div class="hint">no messages yet — say something!</div>';
+    else { m.history.forEach(addMsg); el.scrollTop = el.scrollHeight; }
+  } else if (m.type === 'msg')    { addMsg(m);
+  } else if (m.type === 'system') { addSys(m.text);
+  } else if (m.type === 'online') { $('col').textContent = '● '+m.count+' online';
+  } else if (m.type === 'left')   { show('lobby-screen');
+  } else if (m.type === 'error')  { alert(m.text); }
+}
+
+function setName() {
+  const v = $('ui').value.trim().replace(/[^a-zA-Z0-9_\-]/g,'');
+  if (!v) { $('ue').textContent='letters, numbers, _ and - only'; return; }
+  me = v; send({type:'set_name', name:v});
+}
+
+function createRoom() {
+  const n = $('nri').value.trim(); if (!n) return;
+  send({type:'create_room', name:n}); $('nri').value='';
+}
+
+function leaveRoom() { send({type:'leave_room'}); }
+
+function sendMsg() {
+  const inp=$('mi'), t=inp.value.trim(); if(!t) return;
+  send({type:'msg', text:t}); inp.value='';
+}
+
+function renderRooms(rooms) {
+  const el=$('rlist');
+  if (!rooms.length) { el.innerHTML='<div style="padding:24px 14px;text-align:center;font-size:12px;color:var(--muted);line-height:2">no rooms yet.<br>create one below!</div>'; return; }
+  el.innerHTML = rooms.map(r=>`
+    <div class="ri" onclick="send({type:'join_room',id:'${esc(r.id)}'})">
+      <div class="ri-l"><div class="ri-name">${esc(r.name)}</div><div class="ri-sub">by ${esc(r.creator)}</div></div>
+      <div class="ri-r"><div class="ri-on">● ${r.members}</div><div class="ri-mc">${r.msgCount} msgs</div></div>
+    </div>`).join('');
+}
+
+function addMsg(m) {
+  const el=$('msgs'), hint=el.querySelector('.hint'); if(hint) hint.remove();
+  const bot = el.scrollHeight-el.clientHeight-el.scrollTop < 60;
+  const t = new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const d = document.createElement('div'); d.className='msg';
+  d.innerHTML=`<span class="ts">${t}</span><span class="who${m.who===me?' me':''}">${esc(m.who)}</span><span class="txt">${esc(m.text)}</span>`;
+  el.appendChild(d); if(bot) el.scrollTop=el.scrollHeight;
+}
+
+function addSys(text) {
+  const el=$('msgs'), d=document.createElement('div'); d.className='sys'; d.textContent='— '+text; el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+$('ui').addEventListener('keydown', e=>{ if(e.key==='Enter') setName(); });
+$('nri').addEventListener('keydown', e=>{ if(e.key==='Enter') createRoom(); });
+connect();
+</script>
+</body>
+</html>
